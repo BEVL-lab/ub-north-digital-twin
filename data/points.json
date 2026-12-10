@@ -1,0 +1,86 @@
+[
+ {
+  "id": "ms1",
+  "code": "S1",
+  "name": "Jarvis parking lot",
+  "kind": "sensor",
+  "X": 1308.6,
+  "Y": 1628.0,
+  "lat": 43.003948,
+  "lon": -78.787749,
+  "created": 1001,
+  "notes": "Microclimate sensor 1 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms2",
+  "code": "S2",
+  "name": "Knox quad",
+  "kind": "sensor",
+  "X": 1350.5,
+  "Y": 1332.3,
+  "lat": 43.001277,
+  "lon": -78.78733,
+  "created": 1002,
+  "notes": "Microclimate sensor 2 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms3",
+  "code": "S3",
+  "name": "Kanazawa Island",
+  "kind": "sensor",
+  "X": 1703.9,
+  "Y": 2107.9,
+  "lat": 43.008173,
+  "lon": -78.782747,
+  "created": 1003,
+  "notes": "Microclimate sensor 3 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms4",
+  "code": "S4",
+  "name": "Founders Plaza",
+  "kind": "sensor",
+  "X": 1252.6,
+  "Y": 1251.0,
+  "lat": 43.000569,
+  "lon": -78.788557,
+  "created": 1004,
+  "notes": "Microclimate sensor 4 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms5",
+  "code": "S5",
+  "name": "Jacobs B parking lot",
+  "kind": "sensor",
+  "X": 1343.3,
+  "Y": 1044.1,
+  "lat": 42.998686,
+  "lon": -78.787512,
+  "created": 1005,
+  "notes": "Microclimate sensor 5 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms6",
+  "code": "S6",
+  "name": "Near Hadley Village",
+  "kind": "sensor",
+  "X": 687.8,
+  "Y": 803.5,
+  "lat": 42.996676,
+  "lon": -78.795626,
+  "created": 1006,
+  "notes": "Microclimate sensor 6 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ },
+ {
+  "id": "ms7",
+  "code": "S7",
+  "name": "Letchworth trail",
+  "kind": "sensor",
+  "X": 1060.4,
+  "Y": 2026.3,
+  "lat": 43.007591,
+  "lon": -78.790664,
+  "created": 1007,
+  "notes": "Microclimate sensor 7 of 7. It records air temperature and relative humidity and is fixed to a tree. Its readings are not in the digital twin yet."
+ }
+]
