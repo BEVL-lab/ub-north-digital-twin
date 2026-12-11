@@ -328,7 +328,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 const CX = 1400, CY = 1350, Z0 = 178;            // scene origin in the campus frame
 const LAT = 43.001076, LON = -78.786841;          // campus core (Knox Plaza)
 const GRID_NORTH = -1.51;                          // true north is 1.51 deg counter-clockwise from grid +Y (UTM 17N)
-const EXPECTED_BYTES = 3261180;
+const EXPECTED_BYTES = 3264443;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -842,6 +842,10 @@ function inspectAt(e) {
   const mark = (X, Y, r) => { selMark.position.copy(toW(X, Y, zAt(X, Y) + 0.3)); selMark.scale.setScalar(r); selMark.visible = true; };
   if (h.kind === 'building') {
     const b = BR[h.i], est = b.flag & 2; mark(b.x, b.y, Math.sqrt(b.area) * 0.75);
+    if (b.flag & 4) { showCard('Bridge' + (b.name ? ` of ${b.name}` : ''), [['Top above the ground', fmtLen(b.h)], ['Clear height under it', fmtLen(b.bot - b.base)], ['Ground elevation', fmtElev(b.base)], ['Footprint', fmtArea(b.area)], ['Record id', String(b.id)]],
+      'A raised walkway between buildings. Its top is from LiDAR. The scanner cannot see under a bridge, so the underside is set 3.5 m below the top (at least 3 m above the ground). Air and people pass under it.'); return; }
+    if (b.flag & 8) { showCard('Low link' + (b.name ? ` of ${b.name}` : ''), [['LiDAR height', fmtLen(b.h)], ['Ground elevation', fmtElev(b.base)], ['Footprint', fmtArea(b.area)], ['Record id', String(b.id)]],
+      'A low one-story connection between buildings, kept solid at its own LiDAR height instead of the height of the building it belongs to.'); return; }
     showCard(b.name || (b.flag & 1 ? 'Structure' : 'Building'), [[est ? 'Height (stand-in)' : 'LiDAR height', fmtLen(b.h)], ['Ground elevation', fmtElev(b.base)], ['Roof elevation', fmtElev(b.top)], ['Footprint', fmtArea(b.area)], ['Record id', String(b.id)]],
       est ? 'Built after the April 2019 LiDAR scan, so this height is a stand-in, not a measurement.' : 'Height measured from LiDAR on the campus GIS footprint (roof = ground under the footprint + height).');
   } else if (h.kind === 'tree') {
@@ -931,7 +935,7 @@ const SHADE = (() => {
     }
     return false;
   }
-  function insideBuilding(X, Y) { const i = Math.floor((X - ox) / C), j = Math.floor((Y - oy) / C); const lb = cellsB[j * nx + i]; if (!lb) return -1; for (const q of lb) { const B = BR[q]; if (X >= B.bb[0] && X <= B.bb[2] && Y >= B.bb[1] && Y <= B.bb[3] && solid(X, Y, B.ring, B.holes)) return q; } return -1; }
+  function insideBuilding(X, Y) { const i = Math.floor((X - ox) / C), j = Math.floor((Y - oy) / C); const lb = cellsB[j * nx + i]; if (!lb) return -1; for (const q of lb) { const B = BR[q]; if (X >= B.bb[0] && X <= B.bb[2] && Y >= B.bb[1] && Y <= B.bb[3] && !(B.flag & 4) && solid(X, Y, B.ring, B.holes)) return q; } return -1; }
   function near(X, Y, R, cellsName) { const cells = cellsName === 'T' ? cellsT : cellsB, out = new Set(); const i0 = Math.floor((X - R - ox) / C), i1 = Math.floor((X + R - ox) / C), j0 = Math.floor((Y - R - oy) / C), j1 = Math.floor((Y + R - oy) / C); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (i < 0 || j < 0 || i >= nx || j >= ny) continue; const l = cells[j * nx + i]; if (l) for (const q of l) out.add(q); } return out; }
   return { build, setObjects, occluded, insideBuilding, near, get objects() { return OBJ; } };
 })();
@@ -1081,7 +1085,7 @@ function rlPaint(g, vals, o) {
   const m = rlMesh(g); if (RL.mesh && RL.mesh !== m) RL.mesh.visible = false;
   m.material.map?.dispose(); m.material.map = tex; m.material.needsUpdate = true; m.visible = true; RL.mesh = m; poke();
 }
-function rlHide(kind) { if (kind && RL.cur && RL.cur.kind !== kind) return; if (RL.mesh) RL.mesh.visible = false; RL.cur = null; poke(); }
+function rlHide(kind) { if (kind && RL.cur && RL.cur.kind !== kind) return; if (RL.mesh) RL.mesh.visible = false; RL.cur = null; if (typeof FLOW !== 'undefined') FLOW.set(null); poke(); }
 function gridAt(g, vals, X, Y) { const i = Math.floor((X - g.x0) / g.res), j = Math.floor((Y - g.y0) / g.res); if (i < 0 || j < 0 || i >= g.w || j >= g.h) return NaN; return vals[j * g.w + i]; }
 function layerRowsAt(X, Y) { return RL.cur && RL.cur.rowsAt ? RL.cur.rowsAt(X, Y) : []; }
 function legendBar(title, stops, ends, note) {
@@ -1099,7 +1103,7 @@ const inRect = (g, X, Y) => X >= g.x0 && Y >= g.y0 && X < g.x0 + g.w * g.res && 
 const RES = (() => {
   const LB = 'Seasonal comfort and sun (Ladybug Tools)', IR = 'Campus-wide heat, cold and wind (Infrared.city)', KX = 'Wind at Knox Plaza (Eddy3D CFD)';
   const LBN = ' Computed with Ladybug Tools on 293 tiles of 100 m, with the buildings and trees of the 2019 LiDAR scan and the Buffalo airport typical weather year (TMYx 2011–2025). Tree crowns are opaque, and the wind is the airport wind everywhere, so differences between places come from sun and shade. Shown at 2.5 m.';
-  const IRN = ' Whole-campus run with the Infrared.city SDK on the lab’s own buildings, trees and ground materials, at 2 m, with the same weather year. The campus is in color; outside it the same values are in grey.';
+  const IRN = ' Whole-campus run with the Infrared.city SDK on the lab’s own buildings, trees and ground materials, at 2 m, with the same weather year. The campus is in color; outside it the same values are in grey. In this run the bridges between buildings were still solid down to the ground, so the ground under them has no value.';
   const DEFS = [
     { id: 'lb_summer', grp: LB, name: 'Summer comfort', sub: 'Jun 1 to Aug 31, 11 AM to 5 PM', ramp: 'summer', lo: 38, hi: 84, pct: 1, src: () => 'lb_summer', tile: 'lb_summer',
       legend: 'Share of hours with no thermal stress', note: 'Share of hours with UTCI between 9 and 26 °C (no thermal stress), June 1 to August 31, 11 AM to 5 PM. Lighter is more comfortable.' + LBN },
@@ -1183,6 +1187,7 @@ const RES = (() => {
     rlPaint(g, g.v, o); SEASP.yield();
     RL.cur = { kind: 'res', rowsAt: (X, Y) => rowsAt(D, g, X, Y, gd) };
     legend(D); stats(D, g);
+    FLOW.set(D.speed && gd ? { sp: g, dir: gd, scale: 1, hi: D.hi } : null); if (D.speed && gd) $('#resLegend').append(FLOW.toggleEl());
   }
   function rowsAt(D, g, X, Y, gd) {
     const v = gridAt(g, g.v, X, Y), rows = [];
@@ -1199,7 +1204,7 @@ const RES = (() => {
     init() { list(); opts(); note(def(), def().src()); $('#resShow').onchange = e => setShow(e.target.checked); $('#resGo').onclick = () => { overview(); if (isTouch) openPanel(null); }; },
     open() { if (first) { first = false; if (!st.show) setShow(true); } },
     treesChanged() { if (S.panel === 'res' || st.show) { const D = def(); if (st.show && D.trees) draw(); else { opts(); note(D, D.src()); } } },
-    yield() { if (st.show) { st.show = false; $('#resShow').checked = false; $('#resLegend').hidden = true; $('#resStats').hidden = true; } },
+    yield() { if (st.show) { st.show = false; $('#resShow').checked = false; $('#resLegend').hidden = true; $('#resStats').hidden = true; FLOW.set(null); } },
     get leaf() { return st.leaf; }, get showing() { return st.show; },
   };
 })();
@@ -1251,11 +1256,12 @@ const SEASP = (() => {
       L.append(...legendBar(`${D.legend}, ${st.view === 'S1' ? 'with Agrusa Hall' : 'existing site'}`, RAMPS[D.ramp], [f(D, D.lo), f(D, D.hi)]));
     }
     RES.yield();
+    if (D.wind) { try { const [d0, d1] = await Promise.all([loadRaster('seas_wind_dir_S0'), loadRaster('seas_wind_dir_S1')]); if (seq === RL.seq && st.show) { const s1 = st.view !== 'S0'; FLOW.set({ sp: s1 ? b : a, dir: s1 ? d1 : d0, scale: 0.05, hi: 2.5, dark: st.view === 'chg' }); L.append(FLOW.toggleEl()); } } catch (e) { FLOW.set(null); } } else FLOW.set(null);
     RL.cur = { kind: 'seas', rowsAt: (X, Y) => { const v0 = gridAt(a, a.v, X, Y), v1 = gridAt(b, b.v, X, Y); if (v0 !== v0 || v1 !== v1) return X >= SEAS.study[0] && X <= SEAS.study[2] && Y >= SEAS.study[1] && Y <= SEAS.study[3] ? [[D.name, 'No value here']] : []; return [[`${D.name}, existing site`, f(D, v0)], ['With Agrusa Hall', f(D, v1)], ['Change', fd(D, v1 - v0)]]; } };
     stats(D);
     $('#seasNote').textContent = D.wind
-      ? 'Wind speed near the ground for one test case: wind from the southwest (225°) at 5 m/s at 10 m height, without and with the building, computed with Eddy3D and OpenFOAM (steady flow) with the 674 trees of the square as porous crowns. The model cells near the ground are about 6 m tall, so a value is the wind in the lowest 6 m rather than exactly at 1.5 m: read the change between the two cases, not the speeds. This model is coarser than the Knox Plaza wind map under Results, so the two do not match. One direction shows where the building shelters the ground and where it speeds the wind up, not how windy the site is over a season. Existing trees are kept and no new landscape trees are added.'
-      : (D.id.startsWith('utci') ? 'UTCI is a “feels like” temperature for a person outdoors. Here it uses the airport wind of the weather file everywhere. ' : '') + 'The effect of the building on wind is under Wind speed in this list. Existing trees are kept and no new landscape trees are added. Ladybug Tools 1.10, Buffalo airport typical weather year (TMYx 2011–2025).';
+      ? 'Wind speed near the ground for one test case: wind from the southwest (225°) at 5 m/s at 10 m height, without and with the building, computed with Eddy3D and OpenFOAM (steady flow) with the 674 trees of the square as porous crowns. The model cells near the ground are about 6 m tall, so a value is the wind in the lowest 6 m rather than exactly at 1.5 m: read the change between the two cases, not the speeds. This model is coarser than the Knox Plaza wind map under Results, so the two do not match. In both runs the nearby bridges (Furnas Hall to Bell Hall, and the Student Union bridges) were still solid down to the ground, which blocks wind that in reality passes under them. One direction shows where the building shelters the ground and where it speeds the wind up, not how windy the site is over a season. Existing trees are kept and no new landscape trees are added.'
+      : (D.id.startsWith('utci') ? 'UTCI is a “feels like” temperature for a person outdoors. Here it uses the airport wind of the weather file everywhere. ' : '') + 'The effect of the building on wind is under Wind speed in this list. Existing trees are kept and no new landscape trees are added. In both runs the nearby bridges (Furnas Hall to Bell Hall, and the Student Union bridges) were still solid down to the ground, so they shade more than the real bridges do. Ladybug Tools 1.10, Buffalo airport typical weather year (TMYx 2011–2025).';
   }
   function setShow(on) { st.show = on; $('#seasShow').checked = on; if (on) draw(); else { RL.seq++; rlHide('seas'); $('#seasLegend').hidden = true; $('#seasStats').hidden = true; $('#seasProg').textContent = ''; } }
   function go() { const [x0, y0, x1, y1] = SEAS.study; flyTo(SEAS.center[0], SEAS.center[1] - 10, 430, 0.95, 0.75, 1400); if (isTouch) openPanel(null); }
@@ -1264,7 +1270,7 @@ const SEASP = (() => {
     init() { list(); $('#seasShow').onchange = e => setShow(e.target.checked); $('#seasGo').onclick = go;
       $('#seasSeg').addEventListener('click', e => { const v = e.target.dataset.v; if (!v) return; st.view = v; if (!st.show) setShow(true); else draw(); }); },
     open() { if (first) { first = false; if (!st.show) setShow(true); go(); } },
-    yield() { if (st.show) { st.show = false; $('#seasShow').checked = false; $('#seasLegend').hidden = true; $('#seasStats').hidden = true; } },
+    yield() { if (st.show) { st.show = false; $('#seasShow').checked = false; $('#seasLegend').hidden = true; $('#seasStats').hidden = true; FLOW.set(null); } },
   };
 })();
 
@@ -1340,6 +1346,83 @@ const NOW = (() => {
   return { open() { if (Date.now() - at > 5 * 60000) refresh(); clearInterval(timer); timer = setInterval(() => { if (S.panel === 'now' && !document.hidden) refresh(); }, 10 * 60000); } };
 })();
 
+
+/* ---------- moving wind particles over a wind result (Knox Plaza map, Agrusa Hall wind) ---------- */
+const FLOW = (() => {
+  const TRAIL = 12, SPEEDUP = 30, Z_UP = 2.2, MAXN = 4000;
+  const reduce = (() => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } })();
+  const st = { on: false, want: !reduce, F: null };
+  let mesh = null, pos, col, n = 0, hx, hy, age, life, trail, head = 0, filled = 0;
+  function build(N) {
+    if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+    const geo = new THREE.BufferGeometry(); pos = new Float32Array(N * (TRAIL - 1) * 6); col = new Float32Array(N * (TRAIL - 1) * 8);
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3).setUsage(THREE.DynamicDrawUsage)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4).setUsage(THREE.DynamicDrawUsage));
+    mesh = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false })); mesh.frustumCulled = false; mesh.renderOrder = 3; scene.add(mesh);
+    hx = new Float32Array(N); hy = new Float32Array(N); age = new Float32Array(N); life = new Float32Array(N); trail = new Float32Array(N * TRAIL * 3); n = N; filled = 0;
+  }
+  // field: { sp: grid of speeds, dir: grid of directions (toward, degrees clockwise from +Y), scale: speed units -> m/s, hi: m/s for the color split, dark: true for a pale map }
+  function prep(f) {
+    const g = f.sp, d = f.dir, N = g.w * g.h, ux = new Float32Array(N), uy = new Float32Array(N), open = [];
+    for (let k = 0; k < N; k++) { const v = g.v[k], a = d.v[k]; if (v === v && a === a) { const s = v * f.scale, r = a * RAD; ux[k] = s * Math.sin(r); uy[k] = s * Math.cos(r); open.push(k); } else { ux[k] = uy[k] = NaN; } }
+    return { ...f, g, ux, uy, open: Int32Array.from(open) };
+  }
+  function vel(F, X, Y, out) {          // bilinear between cell centres; a missing corner falls back to the nearest cell
+    const g = F.g, fx = (X - g.x0) / g.res - 0.5, fy = (Y - g.y0) / g.res - 0.5, i = Math.floor(fx), j = Math.floor(fy);
+    if (i < -1 || j < -1 || i >= g.w || j >= g.h) return false;
+    const ni = clamp(Math.round(fx), 0, g.w - 1), nj = clamp(Math.round(fy), 0, g.h - 1), kn = nj * g.w + ni;
+    if (F.ux[kn] !== F.ux[kn]) return false;
+    if (i < 0 || j < 0 || i >= g.w - 1 || j >= g.h - 1) { out[0] = F.ux[kn]; out[1] = F.uy[kn]; return true; }
+    const k = j * g.w + i, a = fx - i, b = fy - j, K = [k, k + 1, k + g.w, k + g.w + 1], W = [(1 - a) * (1 - b), a * (1 - b), (1 - a) * b, a * b];
+    let x = 0, y = 0, w = 0; for (let q = 0; q < 4; q++) { const u = F.ux[K[q]]; if (u === u) { x += u * W[q]; y += F.uy[K[q]] * W[q]; w += W[q]; } }
+    if (w < 1e-6) return false; out[0] = x / w; out[1] = y / w; return true;
+  }
+  function spawn(p) {
+    const F = st.F, g = F.g, k = F.open[(Math.random() * F.open.length) | 0], i = k % g.w, j = (k / g.w) | 0;
+    hx[p] = g.x0 + (i + Math.random()) * g.res; hy[p] = g.y0 + (j + Math.random()) * g.res; age[p] = 0; life[p] = 2.5 + Math.random() * 3.5;
+    const z = zAt(hx[p], hy[p]) + Z_UP; for (let t = 0; t < TRAIL; t++) { const o = (p * TRAIL + t) * 3; trail[o] = hx[p]; trail[o + 1] = hy[p]; trail[o + 2] = z; }
+  }
+  const tmp = [0, 0], c0 = new THREE.Color(), cL = new THREE.Color(0xffffff), cD = new THREE.Color(0x0e3a3c);
+  function update(dt) {
+    const F = st.F; if (!F || !mesh) return;
+    head = (head + 1) % TRAIL; filled = Math.min(TRAIL, filled + 1);
+    for (let p = 0; p < n; p++) {
+      age[p] += dt;
+      let ok = age[p] < life[p] && vel(F, hx[p], hy[p], tmp);
+      if (ok) { const s = Math.hypot(tmp[0], tmp[1]); if (s < 0.03) ok = false; else { hx[p] += tmp[0] * dt * SPEEDUP; hy[p] += tmp[1] * dt * SPEEDUP; } }
+      if (!ok) { spawn(p); continue; }
+      const o = (p * TRAIL + head) * 3; trail[o] = hx[p]; trail[o + 1] = hy[p]; trail[o + 2] = zAt(hx[p], hy[p]) + Z_UP;
+    }
+    let v = 0, c = 0;
+    for (let p = 0; p < n; p++) {
+      const fade = Math.min(1, age[p] / 0.4, (life[p] - age[p]) / 0.6);
+      vel(F, hx[p], hy[p], tmp); const s = Math.hypot(tmp[0], tmp[1]), base = F.dark || s < F.hi * 0.45 ? cD : cL;
+      for (let t = 0; t < TRAIL - 1; t++) {
+        const a = (head - t + TRAIL) % TRAIL, b = (head - t - 1 + TRAIL) % TRAIL, oa = (p * TRAIL + a) * 3, ob = (p * TRAIL + b) * 3;
+        pos[v++] = trail[oa] - CX; pos[v++] = trail[oa + 2] - Z0; pos[v++] = -(trail[oa + 1] - CY);
+        pos[v++] = trail[ob] - CX; pos[v++] = trail[ob + 2] - Z0; pos[v++] = -(trail[ob + 1] - CY);
+        const al = fade * 0.95 * (1 - t / (TRAIL - 1)), al2 = fade * 0.95 * (1 - (t + 1) / (TRAIL - 1));
+        col[c++] = base.r; col[c++] = base.g; col[c++] = base.b; col[c++] = al; col[c++] = base.r; col[c++] = base.g; col[c++] = base.b; col[c++] = al2;
+      }
+    }
+    mesh.geometry.attributes.position.needsUpdate = true; mesh.geometry.attributes.color.needsUpdate = true;
+  }
+  function apply() {
+    st.on = !!(st.F && st.want);
+    if (mesh) mesh.visible = st.on;
+    if (st.on) { const F = st.F, N = clamp(Math.round(F.open.length * F.g.res * F.g.res / 55), 500, MAXN); if (!mesh || N !== n) build(N); for (let p = 0; p < n; p++) { spawn(p); age[p] = Math.random() * life[p]; } mesh.visible = true; poke(); }
+    for (const b of document.querySelectorAll('.flowToggle input')) b.checked = st.want;
+  }
+  return {
+    get on() { return st.on; },
+    update,
+    set(f) { st.F = f ? prep(f) : null; apply(); },
+    toggleEl() {
+      const lab = el('label', { class: 'tg flowToggle', style: 'margin-top:8px' }), inp = el('input', { type: 'checkbox' }); inp.checked = st.want;
+      inp.onchange = () => { st.want = inp.checked; apply(); };
+      lab.append(el('span', { text: 'Moving particles show the flow' }), inp); return lab;
+    },
+  };
+})();
 /* ---------- measure ---------- */
 const MEAS = (() => {
   let mode = 'free', start = null, items = [], marker = null;
@@ -1393,7 +1476,7 @@ const SEC = (() => {
     const bl = []; const cand = new Set(); for (let s = 0; s <= L; s += 15) for (const q of SHADE.near(a.X + ux * s, a.Y + uy * s, 20, 'B')) cand.add(q);
     const spans = (rings, inside, add) => { const ts = []; for (const r of rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const ax = r[j], ay = r[j + 1], ex = r[i] - ax, ey = r[i + 1] - ay, den = ux * ey - uy * ex; if (Math.abs(den) < 1e-12) continue; const t = ((ax - a.X) * ey - (ay - a.Y) * ex) / den, s2 = ((ax - a.X) * uy - (ay - a.Y) * ux) / den; if (s2 >= 0 && s2 <= 1 && t > 0) ts.push(t); }
       ts.sort((x, y) => x - y); if (inside) ts.unshift(0); for (let k = 0; k + 1 < ts.length; k += 2) { const s0 = clamp(ts[k], 0, L), s1 = clamp(ts[k + 1], 0, L); if (s1 - s0 > 0.2) add(s0, s1); } };
-    for (const q of cand) { const B = BR[q]; spans([B.ring, ...B.holes], SHADE.insideBuilding(a.X, a.Y) === q, (s0, s1) => bl.push({ s0, s1, top: B.top, h: B.h, est: !!(B.flag & 2) })); }
+    for (const q of cand) { const B = BR[q]; spans([B.ring, ...B.holes], SHADE.insideBuilding(a.X, a.Y) === q, (s0, s1) => bl.push({ s0, s1, top: B.top, h: B.h, est: !!(B.flag & 2), bot: B.flag & 4 ? B.bot : undefined })); }
     for (const o of SHADE.objects) if (o.kind === 'prism' && o.seas) spans([o.ring], pip(a.X, a.Y, o.ring), (s0, s1) => bl.push({ s0, s1, top: o.top, bot: o.bot, h: o.top - zAt(a.X + ux * (s0 + s1) / 2, a.Y + uy * (s0 + s1) / 2), seas: true }));
     const tl = []; const ct = new Set(); for (let s = 0; s <= L; s += 15) for (const q of SHADE.near(a.X + ux * s, a.Y + uy * s, 25, 'T')) ct.add(q);
     for (const q of ct) { const X = TR[q * 7], Y = TR[q * 7 + 1], r = TR[q * 7 + 4], base = TR[q * 7 + 5], top = TR[q * 7 + 6]; const s = (X - a.X) * ux + (Y - a.Y) * uy, d = Math.abs((X - a.X) * uy - (Y - a.Y) * ux); if (d >= r || s < -r || s > L + r) continue; const f = Math.sqrt(1 - (d / r) ** 2), hz = (top - base) / 2; tl.push({ s, w: r * f, zc: base + hz, hh: hz * f, g: TR[q * 7 + 2] }); }
@@ -1791,15 +1874,25 @@ function aboutTab(body, p) {
   if (p.monNote) P(p.monNote);
   if (p.notes) body.append(el('p', { text: p.notes, style: 'white-space:pre-wrap;margin:0' }));
 }
+function photosTab(body, p) {
+  const ph = p.photos; let i = 0;
+  const img = el('img', { alt: '', style: 'display:block;width:100%;max-height:min(52vh,420px);object-fit:contain;background:#0d1a1b;border-radius:10px' });
+  const cap = el('p', { class: 'note', style: 'margin:6px 0 0' }), nav = el('div', { class: 'row', style: 'margin-top:6px;justify-content:space-between' });
+  const prev = btn('Previous', () => go(i - 1), 'btn sm'), next = btn('Next', () => go(i + 1), 'btn sm'), open = el('a', { class: 'btn sm', target: '_blank', rel: 'noopener', text: 'Open full size', style: 'text-decoration:none;color:inherit' });
+  function go(k) { i = (k + ph.length) % ph.length; const m = ph[i]; img.src = mediaSrc(m); img.alt = m.alt || m.caption || p.name || 'Photo'; open.href = mediaSrc(m); cap.textContent = [ph.length > 1 ? `${i + 1} of ${ph.length}` : null, m.caption].filter(Boolean).join(' · '); }
+  if (ph.length > 1) nav.append(prev, next); nav.append(open);
+  body.append(img, cap, nav); go(0);
+}
 function openPoint(id) {
   const p = S.points.find(x => x.id === id); if (!p) return; closePano();
   const sh = $('#pointSheet'); sh.replaceChildren(); const tabs = [], nP = pPanos(p).length, nT = pTherm(p).length;
-  if (nP) tabs.push(['pano', nP > 1 ? `360° photos (${nP})` : '360° photo']); if (nT) tabs.push(['thermal', nT > 1 ? `Thermal (${nT})` : 'Thermal']);
+  if (p.photos?.length) tabs.push(['photos', p.photos.length > 1 ? `Photos (${p.photos.length})` : 'Photo']); if (nP) tabs.push(['pano', nP > 1 ? `360° photos (${nP})` : '360° photo']); if (nT) tabs.push(['thermal', nT > 1 ? `Thermal (${nT})` : 'Thermal']);
   if (p.sensor) tabs.push(['sensor', p.logger ? 'Logger' : 'Sensor data']); if (p.readings) tabs.push(['read', 'Readings']); tabs.push(['sun', 'Sun today']);
   if (p.notes || p.logger || p.monNote) tabs.push(['notes', 'About']);
   const body = el('div'), tabBar = el('div', { class: 'tabs', role: 'tablist' });
   const show = k => { closePano(); for (const b of tabBar.children) b.setAttribute('aria-selected', String(b.dataset.k === k)); body.replaceChildren();
-    if (k === 'pano') panoTab(body, p);
+    if (k === 'photos') photosTab(body, p);
+    else if (k === 'pano') panoTab(body, p);
     else if (k === 'thermal') thermalTab(body, p);
     else if (k === 'sensor') { const box = el('div'); body.append(box); box.append(el('p', { class: 'note', text: 'Loading readings…' })); fetch(mediaSrc(p.sensor)).then(r => { if (!r.ok) throw new Error('file not found'); return r.text(); }).then(t => sensorChart(box, parseSensorCSV(t), p)).catch(err => box.replaceChildren(el('p', { class: 'note', text: 'Could not read this CSV: ' + (err.message || err) }))); }
     else if (k === 'read') readingsTab(body, p);
@@ -2020,7 +2113,7 @@ function renderGuide() {
     sec('Agrusa Hall', `<p>Compares the 300 m square around the new School of Engineering and Applied Sciences building, Russell L. Agrusa Hall, without the building and with it: direct sun hours, sky view, hours with heat stress, no stress and cold stress, and mean UTCI, for June 1 to August 31, 10 AM to 4 PM. <b>Change</b> shows with minus without. Choosing “With Agrusa Hall” or “Change” also puts the building in the 3D model, where it casts shadows; “Existing site” takes it out.</p><p><b>Wind speed</b> comes from a separate wind simulation (Eddy3D CFD) for one test case, a southwest wind of 5 m/s at 10 m, without and with the building. Its cells near the ground are about 6 m tall, so read the change between the two cases rather than the speeds.</p>`),
     sec('Now on campus', `<p>Reads public live feeds when you open it: the Buffalo airport weather station, a forecast model for the campus point, a “feels like” estimate worked out from it, the Ellicott Creek gauge, and National Weather Service alerts and forecast. Each is tagged Measured, Model, Estimate or Official. “Set the sun to now” moves the model’s sun to the current time.</p>`),
     sec('Sun-hours map', `<p>Colors the open ground of a study square (Knox Plaza or the Agrusa Hall site) by the hours of direct sun at 1.1 m on the chosen date, checked every 15 minutes. Set a baseline, switch Agrusa Hall on or add trees and shade sails in Build, then calculate again to see the change. This is the page’s own quick calculation, separate from the Ladybug results.</p>`),
-    sec('Data points', `<p>Pins hold field data: temperature and humidity loggers, 360° photos, thermal photos and handheld readings. The lab’s seven microclimate sensors on campus (air temperature and relative humidity) are here with their positions; their readings are not in the digital twin yet. In a point, <b>Sun today</b> shows when the spot is in sun or shade and its sky view factor, from the model. In this copy, points you add stay on your device.</p>`),
+    sec('Data points', `<p>Pins hold field data: temperature and humidity loggers, 360° photos, thermal photos and handheld readings. The lab’s seven microclimate sensors on campus (air temperature and relative humidity) are here with their positions and the photos taken when they were installed; their readings are not in the digital twin yet. In a point, <b>Sun today</b> shows when the spot is in sun or shade and its sky view factor, from the model. In this copy, points you add stay on your device.</p>`),
     sec('Measure and section', `<p>Measure: <b>Free</b> gives the straight-line distance between two taps; <b>Vertical</b> gives the height between a base point and a point above it. Toggle feet and meters in the status pill.</p><p>Section: tap two points. You get the side profile along that line with buildings, tree crowns, the sun’s angle, which parts are in sun right now, and the height-to-width (H/W) ratio between the nearest buildings on each side.</p>`),
     sec('Build', `<p>Place small, medium or large trees, shade sails and bus shelters. They cast shadows right away and count in the sun-hours map and in “Sun today”. In a meeting, the presenter’s items are the plan; ideas from others appear in their color and the presenter can add them.</p>`),
     sec('Walk and drone', `<p>Walk the campus at eye level with the joystick (phones) or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>. The badge says whether you are in direct sun or shade at that moment. Drone flies above; <kbd>Q</kbd>/<kbd>E</kbd> or the buttons change height.</p>`),
@@ -2028,7 +2121,7 @@ function renderGuide() {
     sec('Data sources and limits', `<ul>
       <li><b>Trees, LiDAR scan</b>: ${n(c.trees)} trees in the 3 km square. ${n(c.trees_lidar)} were found in the 2019 leaf-off LiDAR scan, with height and crown size measured from it. ${n(c.trees_inventory_only)} more are in the UB tree inventory but were not separated in the scan; their crown size is fitted from their height. Crowns are drawn and computed as solid ellipsoids.</li>
       <li><b>Trees, UB tree inventory</b>: ${n(c.inventory)} trees from the university’s own inventory (University at Buffalo, campus GIS). The inventory records a height class, so each tree stands at the middle of its class with the typical crown width of scanned trees of that height.</li>
-      <li><b>Buildings</b>: ${n(c.buildings)} buildings and structures on campus GIS and LiDAR-derived footprints, with heights from the 2019 LiDAR scan (roof = ground under the footprint + height). Buildings finished after the scan carry a stand-in height and say so when tapped.</li>
+      <li><b>Buildings</b>: ${n(c.buildings)} buildings and structures on campus GIS and LiDAR-derived footprints, with heights from the 2019 LiDAR scan (roof = ground under the footprint + height). Buildings finished after the scan carry a stand-in height and say so when tapped. ${n(c.bridges || 0)} bridges between buildings are drawn as raised walkways: their top is from LiDAR, and since the scanner cannot see under a bridge, the underside is set 3.5 m below the top (at least 3 m above the ground). ${n(c.low_links || 0)} low one-story links keep their own LiDAR height.</li>
       <li><b>Agrusa Hall</b>: massing only, six volumes built from the construction drawings and placed against Jarvis Hall and the walkway. No openings; the south frame and fins are taken as solid.</li>
       <li><b>Ground</b>: LiDAR ground elevation averaged to 8 m. The ground picture is a schematic drawn from the campus GIS surfaces (green space, walkways, parking, streets, water) and tree crowns, not an aerial photo. The pale corners lie outside the LiDAR tiles.</li>
       <li><b>Seasonal results</b>: Ladybug Tools, ${n(c.sensors)} sensor points 1.5 m above the ground on ${c.tiles} tiles. The wind is the airport wind everywhere, so compare places rather than read exact values. Tree crowns are opaque in every leaf-on run, so cold-season shade from leafless trees is an upper bound; the December “removed” run shows the other extreme. Tiles over Lake LaSalle are not flagged.</li>
@@ -2074,13 +2167,14 @@ for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'resize']) a
 function frame(t) {
   const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
   const following = NET.follow && NET.presenter && !NET.leading;
-  if (!(t < activeUntil || WALK.on || flight || following || PEOPLE.size)) { requestAnimationFrame(frame); return; }
+  if (!(t < activeUntil || WALK.on || flight || following || PEOPLE.size || FLOW.on)) { requestAnimationFrame(frame); return; }
   if (flight) flight(t);
   if (!WALK.on) controls.update(); else WALK.update(dt);
   netFrame(t);
   const d = camera.position.distanceTo(controls.target);
   if (WALK.on || lastTgt.distanceToSquared(controls.target) > 4 || Math.abs(d - lastDist) > d * 0.05) { positionSunLight(); lastTgt.copy(controls.target); lastDist = d; }
   const az = Math.atan2(camera.position.x - controls.target.x, camera.position.z - controls.target.z); needle.style.transform = `rotate(${az / RAD}deg)`;
+  if (FLOW.on) FLOW.update(dt);
   updateLabels();
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
@@ -2103,7 +2197,7 @@ async function main() {
     S.date = `${todayStr().slice(0, 4)}-07-21`; S.min = 900; DAY = dayInfo(S.date);
     const v = new THREE.Vector3().setFromSpherical(new THREE.Spherical(3300, 0.72, 0.35)); camera.position.copy(v); controls.target.set(0, 0, 0); controls.update();
     applySun(); applyLayers(); renderGoto(); renderPins(); treeNote(); RES.init(); SEASP.init(); heatInit(); idleHud();
-    window.__ubn = { openPoint, objsChanged, scene, sunL, camera, controls, S, SHADE, NET, BR, RL, RES, SEASP, HEAT, flyTo, setMin, setDate, toW, fromW, zAt, tileAt, setTreeSource, setSeas, openPanel, loadRaster, runHeat, renderer, frame, poke, screenOf: (X, Y, dz = 0) => { const v = toW(X, Y, zAt(X, Y) + dz).project(camera); return [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((-v.y * 0.5 + 0.5) * innerHeight)]; } };
+    window.__ubn = { openPoint, objsChanged, scene, sunL, camera, controls, S, SHADE, NET, BR, RL, FLOW, BLD: () => BLD, RES, SEASP, HEAT, flyTo, setMin, setDate, toW, fromW, zAt, tileAt, setTreeSource, setSeas, openPanel, loadRaster, runHeat, renderer, frame, poke, screenOf: (X, Y, dz = 0) => { const v = toW(X, Y, zAt(X, Y) + dz).project(camera); return [Math.round((v.x * 0.5 + 0.5) * innerWidth), Math.round((-v.y * 0.5 + 0.5) * innerHeight)]; } };
     $('#loading').hidden = true; requestAnimationFrame(frame);
     setTimeout(() => flyTo(1400, 1330, 900, 0.95, 0.55, 2400), 500);
     if (/^#join-[a-z0-9]{4,12}$/.test(location.hash)) joinHosted(location.hash.slice(6));

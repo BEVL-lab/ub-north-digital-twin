@@ -33,9 +33,9 @@ Nothing needs to be installed or built.
   - `areas.json`: the campus boundary, the LiDAR extent, the two study squares (Knox Plaza and the Agrusa Hall site) and the 77 avoided places from the campus survey map.
   - `seas.json`: the massing of Agrusa Hall (six volumes) and the summary of its effect.
   - `tiles.json`: the 293 analysis tiles of 100 m with their seasonal scores.
-  - `layers.json` and `layers/`: 28 result maps stored as PNG images (see "Result maps" below).
+  - `layers.json` and `layers/`: 30 result maps stored as PNG images (see "Result maps" below).
   - `utci_terms.json`: the coefficients of the UTCI formula, used for the live "feels like" estimate.
-  - `points.json`: field points shown as pins. For now, the seven microclimate sensors (air temperature and relative humidity) with their positions; their readings are not added yet.
+  - `points.json`: field points shown as pins. For now, the seven microclimate sensors (air temperature and relative humidity) with their positions and installation photos; their readings are not added yet.
 
 ## What the buttons show
 
@@ -75,6 +75,7 @@ Do a test meeting on the venue Wi-Fi beforehand. Each person turns result maps o
 
 Edit `data/points.json`. Each point has a position (`X`, `Y` in the site frame, or `lat` and `lon`), a name, and optional lists:
 
+- `photos`: ordinary photos, each `{ "url": "data/photos/<file>.jpg", "caption": "..." }`
 - `panos`: 360 photos, each `{ "url": "data/field/pano/<file>.jpg", "t": "2026-10-27 12:42" }`
 - `thermals`: `{ "ir": "<thermal image>", "vis": "<ordinary photo>", "t": "2026-07-24 14:05" }`
 - `sensor`: `{ "url": "data/field/hobo/<file>.csv" }` with a time column followed by readings
@@ -87,7 +88,7 @@ Site frame: NAD83(2011) / UTM zone 17N (EPSG:6346), X = Easting - 679000, Y = No
 Each map is one PNG in `data/layers/` and one entry in `data/layers.json` with its grid: the south-west corner (`x0`, `y0`) in the site frame, the cell size `res` in meters, and the width and height in cells. The top row of the image is the north edge. Two encodings are used:
 
 - `lut8`: an 8-bit grayscale image. Each pixel is an index into the value table for that map in `layers.json` (`luts`). Index 255 means no value. Used for the campus-wide maps (1536 x 1536 cells of 2 m).
-- `u16`: a color image. The value is `lo + (red x 256 + green) x step`. A pixel with blue 255 means no value. Used for the seasonal maps (800 x 880 cells of 2.5 m), the Agrusa Hall maps (100 x 100 cells of 3 m) and the Knox Plaza wind maps (281 x 233 cells of 2 m: speed in m/s, and the direction the air moves toward in degrees clockwise from the grid's +Y axis).
+- `u16`: a color image. The value is `lo + (red x 256 + green) x step`. A pixel with blue 255 means no value. Used for the seasonal maps (800 x 880 cells of 2.5 m), the Agrusa Hall maps (100 x 100 cells of 3 m, wind speed and wind direction included) and the Knox Plaza wind maps (281 x 233 cells of 2 m: speed in m/s, and the direction the air moves toward in degrees clockwise from the grid's +Y axis).
 
 The numbers in the panels were checked against the lab's own tables: the campus statistics of the Infrared runs, the tile scores of the Ladybug runs, `SEAS_effect_summary_S1_minus_S0.csv` for Agrusa Hall, and the Knox Plaza wind summary (6,008 open-ground points, mean 0.83 m/s).
 
@@ -96,10 +97,11 @@ The numbers in the panels were checked against the lab's own tables: the campus 
 - Trees, LiDAR scan: 25,388 trees found in the 2019 leaf-off LiDAR scan, with height and crown size measured from it, plus 2,161 trees that are in the UB tree inventory and were not separated in the scan.
 - Trees, UB tree inventory: the inventory records a height class, so each tree stands at the middle of its class, with the typical crown width of scanned trees of that height.
 - Buildings: heights from the 2019 LiDAR scan on campus GIS and LiDAR-derived footprints. Eleven buildings finished after the scan carry a stand-in height and say so when tapped.
+- Bridges: 13 bridges between buildings are drawn as raised walkways. They were found as narrow strips of the footprints that join two buildings, with a top lower than the building or a mapped walkway under them, using the LiDAR height above the ground at 0.5 m. Their top is from LiDAR; the scanner cannot see under a bridge, so the underside is set 3.5 m below the top (at least 3 m above the ground). Five low one-story links keep their own LiDAR height. The simulations of the Agrusa Hall comparison and the Infrared runs were made before this fix, with the bridges solid down to the ground.
 - Agrusa Hall: massing only, in six volumes built from the construction drawings. No openings; the south frame and fins are taken as solid.
-- Knox Plaza wind: one wind direction only (from 225 degrees, 5 m/s at 10 m), steady flow, 254 trees near the plaza as porous, leafless crowns. It shows a pattern, not a wind climate.
-- Agrusa Hall wind: one wind direction (from 225 degrees, 5 m/s at 10 m), steady flow, without and with the building on the same mesh settings. The cells near the ground are about 6 m tall, so read the change between the two cases rather than the speeds; this model is coarser than the Knox Plaza one, so the two maps do not match.
-- Sensors: positions come from the lab's deployment map. Each sensor is fixed to a tree.
+- Knox Plaza wind: one wind direction only (from 225 degrees, 5 m/s at 10 m), steady flow, 254 trees near the plaza as porous, leafless crowns. It shows a pattern, not a wind climate. The moving particles follow the simulated flow near the ground, sped up 30 times.
+- Agrusa Hall wind: one wind direction (from 225 degrees, 5 m/s at 10 m), steady flow, without and with the building on the same mesh settings. The cells near the ground are about 6 m tall, so read the change between the two cases rather than the speeds; this model is coarser than the Knox Plaza one, so the two maps do not match. The moving particles follow the simulated flow near the ground, sped up 30 times.
+- Sensors: positions come from the lab's deployment map. Each sensor is fixed to a tree. The photos in `data/photos/` (11 photos, 1000 x 1333 px) come from the same map and were taken when the sensors were installed.
 - The ground picture is a schematic drawn from the campus GIS surfaces and tree crowns, not an aerial photo.
 - The simulated results have not yet been compared with measurements on campus.
 - Weather for the simulations: Buffalo Niagara International Airport typical year, TMYx 2011 to 2025.
