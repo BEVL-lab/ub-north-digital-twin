@@ -328,7 +328,7 @@ import { MapControls } from 'three/addons/controls/MapControls.js';
 const CX = 1400, CY = 1350, Z0 = 178;            // scene origin in the campus frame
 const LAT = 43.001076, LON = -78.786841;          // campus core (Knox Plaza)
 const GRID_NORTH = -1.51;                          // true north is 1.51 deg counter-clockwise from grid +Y (UTM 17N)
-const EXPECTED_BYTES = 3259710;
+const EXPECTED_BYTES = 3261180;
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1213,10 +1213,11 @@ const SEASP = (() => {
     { id: 'utci_comfort_pct', name: 'No-stress hours', sub: 'UTCI 9 to 26 °C', ramp: 'summer', lo: 38, hi: 86, unit: '%', dec: 1, lim: 25, legend: 'Share of hours with no thermal stress' },
     { id: 'utci_cold_pct', name: 'Cold-stress hours', sub: 'UTCI below 9 °C', ramp: 'YlGnBu', lo: 0, hi: 4, unit: '%', dec: 2, lim: 3, legend: 'Share of hours with cold stress' },
     { id: 'utci_mean_C', name: 'Mean UTCI', sub: 'How hot it feels on average', ramp: 'utci', lo: 19, hi: 27, unit: ' °C', dec: 1, lim: 4, legend: 'Mean UTCI' },
+    { id: 'wind_pct', name: 'Wind speed', sub: 'Southwest wind test, share of 5 m/s at 10 m', ramp: 'wind', lo: 0, hi: 60, unit: '%', dec: 1, lim: 30, legend: 'Wind near the ground, share of the 5 m/s reference', wind: true },
   ];
   const st = { id: 'utci_heat_pct', view: 'S1', show: false };
   const def = () => DEFS.find(d => d.id === st.id);
-  const f = (D, v) => `${v.toFixed(D.dec)}${D.unit}`, fd = (D, v) => `${signed(v, D.dec)}${D.unit === '%' ? ' points' : D.unit}`;
+  const f = (D, v) => D.wind ? `${v.toFixed(1)}% (${(v / 100 * 5).toFixed(2)} m/s)` : `${v.toFixed(D.dec)}${D.unit}`, fd = (D, v) => `${signed(v, D.dec)}${D.unit === '%' ? ' points' : D.unit}`;
   function list() {
     const L = $('#seasList'); L.replaceChildren();
     for (const D of DEFS) L.append(el('button', { class: 'item', 'aria-pressed': String(D.id === st.id), style: D.id === st.id ? 'outline:2px solid var(--sun)' : '', onclick: () => { st.id = D.id; list(); if (!st.show) setShow(true); else draw(); } }, el('span', { class: 'sw', style: `background:${gradCss(RAMPS[D.ramp])};width:26px;border-radius:4px` }), el('div', {}, el('b', { text: D.name }), el('small', { text: D.sub }))));
@@ -1224,6 +1225,9 @@ const SEASP = (() => {
   function stats(D) {
     const s = SEAS.stats[D.id], R = $('#seasRows'); R.replaceChildren(); const row = (k, v) => R.append(el('dt', { text: k }), el('dd', { text: v }));
     row('Existing site, mean', f(D, s.mean_S0)); row('With Agrusa Hall, mean', f(D, s.mean_S1)); row('Change of the mean', fd(D, s.mean_change));
+    if (s.both_ways) { const thr = `${s.threshold} points`;
+      row(`Ground that gets calmer by more than ${thr}`, fmtArea(s.area_lower_m2)); row(`Ground that gets windier by more than ${thr}`, fmtArea(s.area_higher_m2));
+      row('Largest drop at a point', fd(D, s.min_change)); row('Largest rise at a point', fd(D, s.max_change)); row('Points compared', s.n.toLocaleString()); $('#seasStats').hidden = false; return; }
     const lower = s.area_lower_m2 >= s.area_higher_m2, area = lower ? s.area_lower_m2 : s.area_higher_m2, thr = `${s.threshold}${D.unit === '%' ? ' point' + (s.threshold === 1 ? '' : 's') : D.unit}`;
     row(`Ground that ${lower ? 'loses' : 'gains'} more than ${thr}`, fmtArea(area)); row('Mean change on that ground', fd(D, s.mean_change_where_changed));
     row('Largest change at a point', fd(D, lower ? s.min_change : s.max_change));
@@ -1241,7 +1245,7 @@ const SEASP = (() => {
     const s = SEAS.stats[D.id], L = $('#seasLegend'); L.replaceChildren(); L.hidden = false;
     if (st.view === 'chg') {
       rlPaint(a, a.chg, { table: tableOf('div'), index: v => (0.5 + v / (2 * D.lim)) * 255, faint: v => Math.abs(v) < s.threshold });
-      L.append(...legendBar('Change with Agrusa Hall: ' + lcFirst(D.name), RAMPS.div, [`${fd(D, -D.lim)} or more`, 'no change', `${fd(D, D.lim)} or more`], `Pale grey: changes under ${s.threshold}${D.unit === '%' ? ' point' : D.unit}.`));
+      L.append(...legendBar('Change with Agrusa Hall: ' + lcFirst(D.name), RAMPS.div, [`${fd(D, -D.lim)} or more`, 'no change', `${fd(D, D.lim)} or more`], `Pale grey: changes under ${s.threshold}${D.unit === '%' ? (s.threshold === 1 ? ' point' : ' points') : D.unit}.`));
     } else {
       rlPaint(a, st.view === 'S1' ? b.v : a.v, { table: tableOf(D.ramp), index: v => (v - D.lo) / (D.hi - D.lo) * 255 });
       L.append(...legendBar(`${D.legend}, ${st.view === 'S1' ? 'with Agrusa Hall' : 'existing site'}`, RAMPS[D.ramp], [f(D, D.lo), f(D, D.hi)]));
@@ -1249,7 +1253,9 @@ const SEASP = (() => {
     RES.yield();
     RL.cur = { kind: 'seas', rowsAt: (X, Y) => { const v0 = gridAt(a, a.v, X, Y), v1 = gridAt(b, b.v, X, Y); if (v0 !== v0 || v1 !== v1) return X >= SEAS.study[0] && X <= SEAS.study[2] && Y >= SEAS.study[1] && Y <= SEAS.study[3] ? [[D.name, 'No value here']] : []; return [[`${D.name}, existing site`, f(D, v0)], ['With Agrusa Hall', f(D, v1)], ['Change', fd(D, v1 - v0)]]; } };
     stats(D);
-    $('#seasNote').textContent = (D.id.startsWith('utci') ? 'UTCI is a “feels like” temperature for a person outdoors. Here it uses the airport wind of the weather file everywhere. ' : '') + 'Wind: the two wind simulations (Eddy3D, with and without the building) are still running, so the effect of Agrusa Hall on wind is not shown yet. Existing trees are kept and no new landscape trees are added. Ladybug Tools 1.10, Buffalo airport typical weather year (TMYx 2011–2025).';
+    $('#seasNote').textContent = D.wind
+      ? 'Wind speed near the ground for one test case: wind from the southwest (225°) at 5 m/s at 10 m height, without and with the building, computed with Eddy3D and OpenFOAM (steady flow) with the 674 trees of the square as porous crowns. The model cells near the ground are about 6 m tall, so a value is the wind in the lowest 6 m rather than exactly at 1.5 m: read the change between the two cases, not the speeds. This model is coarser than the Knox Plaza wind map under Results, so the two do not match. One direction shows where the building shelters the ground and where it speeds the wind up, not how windy the site is over a season. Existing trees are kept and no new landscape trees are added.'
+      : (D.id.startsWith('utci') ? 'UTCI is a “feels like” temperature for a person outdoors. Here it uses the airport wind of the weather file everywhere. ' : '') + 'The effect of the building on wind is under Wind speed in this list. Existing trees are kept and no new landscape trees are added. Ladybug Tools 1.10, Buffalo airport typical weather year (TMYx 2011–2025).';
   }
   function setShow(on) { st.show = on; $('#seasShow').checked = on; if (on) draw(); else { RL.seq++; rlHide('seas'); $('#seasLegend').hidden = true; $('#seasStats').hidden = true; $('#seasProg').textContent = ''; } }
   function go() { const [x0, y0, x1, y1] = SEAS.study; flyTo(SEAS.center[0], SEAS.center[1] - 10, 430, 0.95, 0.75, 1400); if (isTouch) openPanel(null); }
@@ -2011,7 +2017,7 @@ function renderGuide() {
     sec('Getting around', `<p>Drag to move. Pinch or scroll to zoom. Two fingers (or right-drag) to turn and tilt. The buttons at the bottom right zoom, face north, and switch between top and tilted views.</p><p>Tap any building, tree or spot on the ground for its details. Layers → Go to flies to the whole campus, Knox Plaza or the Agrusa Hall site.</p><p>Keys: <kbd>L</kbd> layers, <kbd>N</kbd> sun, <kbd>U</kbd> results, <kbd>A</kbd> Agrusa Hall, <kbd>O</kbd> now, <kbd>H</kbd> sun hours, <kbd>P</kbd> points, <kbd>Y</kbd> measure, <kbd>X</kbd> section, <kbd>B</kbd> build, <kbd>W</kbd> walk, <kbd>M</kbd> meeting, <kbd>Esc</kbd> cancel.</p>`, true),
     sec('Sun & time', `<p>Pick a date and time (Eastern), drag the sun curve, or use a preset. Light, sky and shadows follow. It opens on July 21 at 3 PM, a summer afternoon. “Play the day” runs sunrise to sunset.</p>`),
     sec('Results', `<p>Lays a simulation result on the ground. One map shows at a time. Tap the ground for the value at that spot.</p><p><b>Seasonal comfort and sun</b> (Ladybug Tools): the share of hours with no thermal stress (UTCI 9 to 26 °C) in summer, late autumn and winter, direct sun hours on December 21 and June 21, and sky view, computed on 293 tiles of 100 m and shown at 2.5 m.</p><p><b>Campus-wide heat, cold and wind</b> (Infrared.city): heat stress in July, cold stress in January and Lawson wind comfort in January, at 2 m over the whole 3 km square. The campus is in color and the surroundings in grey.</p><p><b>Wind at Knox Plaza</b> (Eddy3D CFD): wind speed 1.5 m above the ground for one test case, a southwest wind of 5 m/s at 10 m, on a 2 m grid around the plaza. Tap the ground for the speed and the local wind direction.</p><p>Heat and cold stress exist in two versions that differ only in the trees: the <b>LiDAR scan</b> and the <b>UB tree inventory</b>. The switch is in the Results panel and in Layers, and it also changes the trees drawn and the shadows.</p>`),
-    sec('Agrusa Hall', `<p>Compares the 300 m square around the new School of Engineering and Applied Sciences building, Russell L. Agrusa Hall, without the building and with it: direct sun hours, sky view, hours with heat stress, no stress and cold stress, and mean UTCI, for June 1 to August 31, 10 AM to 4 PM. <b>Change</b> shows with minus without. Choosing “With Agrusa Hall” or “Change” also puts the building in the 3D model, where it casts shadows; “Existing site” takes it out.</p><p>The wind simulations for the two cases are still running and will be added.</p>`),
+    sec('Agrusa Hall', `<p>Compares the 300 m square around the new School of Engineering and Applied Sciences building, Russell L. Agrusa Hall, without the building and with it: direct sun hours, sky view, hours with heat stress, no stress and cold stress, and mean UTCI, for June 1 to August 31, 10 AM to 4 PM. <b>Change</b> shows with minus without. Choosing “With Agrusa Hall” or “Change” also puts the building in the 3D model, where it casts shadows; “Existing site” takes it out.</p><p><b>Wind speed</b> comes from a separate wind simulation (Eddy3D CFD) for one test case, a southwest wind of 5 m/s at 10 m, without and with the building. Its cells near the ground are about 6 m tall, so read the change between the two cases rather than the speeds.</p>`),
     sec('Now on campus', `<p>Reads public live feeds when you open it: the Buffalo airport weather station, a forecast model for the campus point, a “feels like” estimate worked out from it, the Ellicott Creek gauge, and National Weather Service alerts and forecast. Each is tagged Measured, Model, Estimate or Official. “Set the sun to now” moves the model’s sun to the current time.</p>`),
     sec('Sun-hours map', `<p>Colors the open ground of a study square (Knox Plaza or the Agrusa Hall site) by the hours of direct sun at 1.1 m on the chosen date, checked every 15 minutes. Set a baseline, switch Agrusa Hall on or add trees and shade sails in Build, then calculate again to see the change. This is the page’s own quick calculation, separate from the Ladybug results.</p>`),
     sec('Data points', `<p>Pins hold field data: temperature and humidity loggers, 360° photos, thermal photos and handheld readings. The lab’s seven microclimate sensors on campus (air temperature and relative humidity) are here with their positions; their readings are not in the digital twin yet. In a point, <b>Sun today</b> shows when the spot is in sun or shade and its sky view factor, from the model. In this copy, points you add stay on your device.</p>`),

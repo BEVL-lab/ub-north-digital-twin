@@ -33,24 +33,23 @@ Nothing needs to be installed or built.
   - `areas.json`: the campus boundary, the LiDAR extent, the two study squares (Knox Plaza and the Agrusa Hall site) and the 77 avoided places from the campus survey map.
   - `seas.json`: the massing of Agrusa Hall (six volumes) and the summary of its effect.
   - `tiles.json`: the 293 analysis tiles of 100 m with their seasonal scores.
-  - `layers.json` and `layers/`: 26 result maps stored as PNG images (see "Result maps" below).
+  - `layers.json` and `layers/`: 28 result maps stored as PNG images (see "Result maps" below).
   - `utci_terms.json`: the coefficients of the UTCI formula, used for the live "feels like" estimate.
   - `points.json`: field points shown as pins. For now, the seven microclimate sensors (air temperature and relative humidity) with their positions; their readings are not added yet.
 
 ## What the buttons show
 
 - **Results**: seasonal comfort (summer, late autumn, winter), direct sun on December 21 and June 21, and sky view, computed with Ladybug Tools on 151,324 sensor points; heat stress in July, cold stress in January and wind comfort in January for the whole campus, computed with the Infrared.city SDK; and wind speed at Knox Plaza for one test case (southwest wind, 5 m/s at 10 m), computed with Eddy3D. Heat and cold stress come in two versions that differ only in the trees: the LiDAR scan and the UB tree inventory.
-- **Agrusa Hall**: the 300 m square around the new building, without it and with it, June 1 to August 31, 10 AM to 4 PM: direct sun hours, sky view, hours with heat stress, no stress and cold stress, and mean UTCI. "Change" shows with minus without.
+- **Agrusa Hall**: the 300 m square around the new building, without it and with it, June 1 to August 31, 10 AM to 4 PM: direct sun hours, sky view, hours with heat stress, no stress and cold stress, and mean UTCI; and wind speed near the ground for one southwest wind test (5 m/s at 10 m), computed with Eddy3D. "Change" shows with minus without.
 - **Now**: live public readings, read by the browser when the panel opens: the Buffalo airport weather station and alerts and forecast (National Weather Service), a forecast model for the campus point (Open-Meteo), a "feels like" estimate worked out from it, and the Ellicott Creek gauge (U.S. Geological Survey). None of these readings comes from a sensor on campus.
 - **Data points**: the seven campus microclimate sensors as pins. Each pin shows when its spot is in sun or shade on the chosen day.
 - **Sun hours**, **Build**, **Section**, **Measure**, **Walk**, **Meeting**: the same tools as in the North Tonawanda Corridor Heat Sandbox.
 
 ## Not in it yet
 
-- Wind around Agrusa Hall. The two wind simulations (with and without the building) are still running.
 - Readings from the seven campus sensors.
 
-The wind maps can be added as result maps (see "Result maps"), and each sensor's readings as a CSV file linked from its point (see "Change or add points").
+Each sensor's readings can be added as a CSV file linked from its point (see "Change or add points").
 
 ## Open it on this computer
 
@@ -99,6 +98,7 @@ The numbers in the panels were checked against the lab's own tables: the campus 
 - Buildings: heights from the 2019 LiDAR scan on campus GIS and LiDAR-derived footprints. Eleven buildings finished after the scan carry a stand-in height and say so when tapped.
 - Agrusa Hall: massing only, in six volumes built from the construction drawings. No openings; the south frame and fins are taken as solid.
 - Knox Plaza wind: one wind direction only (from 225 degrees, 5 m/s at 10 m), steady flow, 254 trees near the plaza as porous, leafless crowns. It shows a pattern, not a wind climate.
+- Agrusa Hall wind: one wind direction (from 225 degrees, 5 m/s at 10 m), steady flow, without and with the building on the same mesh settings. The cells near the ground are about 6 m tall, so read the change between the two cases rather than the speeds; this model is coarser than the Knox Plaza one, so the two maps do not match.
 - Sensors: positions come from the lab's deployment map. Each sensor is fixed to a tree.
 - The ground picture is a schematic drawn from the campus GIS surfaces and tree crowns, not an aerial photo.
 - The simulated results have not yet been compared with measurements on campus.
